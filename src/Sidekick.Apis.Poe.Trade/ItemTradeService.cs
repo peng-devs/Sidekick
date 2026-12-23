@@ -40,14 +40,22 @@ public class ItemTradeService
         {
             logger.LogInformation("[Trade API] Querying Trade API.");
 
-            var query = GetQueryFromDefinition(item.TradeItem);
+            // The Chinese game language searches the international trade site, which only knows the English names.
+            var tradeItem = currentGameLanguage.IsChinese() ? item.InvariantTradeItem : item.TradeItem;
+            var query = GetQueryFromDefinition(tradeItem);
 
             foreach (var filter in filters ?? [])
             {
                 filter.PrepareTradeRequest(query, item);
             }
 
-            var uri = new Uri($"{currentGameLanguage.Language.GetTradeApiBaseUrl(item.Game)}search/{GetTradeLeagueSegment(item.Game)}");
+            // Without a name or a category, the search would return the prices of unrelated items.
+            if (tradeItem == null && item.TradeItem != null && query.Filters.TypeFilters?.Filters.Category == null)
+            {
+                throw new SidekickException("The English name of this item could not be found, so it can't be searched on the international trade site.");
+            }
+
+            var uri = new Uri($"{currentGameLanguage.Language.GetTradeApiBaseUrl(item.Game)}search/{GetTradeLeagueSegment()}");
 
             var request = new QueryRequest()
             {
@@ -137,24 +145,9 @@ public class ItemTradeService
     public async Task<Uri> GetTradeUri(GameType game, string queryId)
     {
         var baseUri = new Uri(currentGameLanguage.Language.GetTradeBaseUrl(game) + "search/");
-        return new Uri(baseUri, $"{GetTradeLeagueSegment(game)}/{queryId}");
+        return new Uri(baseUri, $"{GetTradeLeagueSegment()}/{queryId}");
     }
 
-    private string GetTradeLeagueSegment(GameType game)
-    {
-        var league = leagueProvider.Current;
-        if (game != GameType.Poe2 || !currentGameLanguage.IsChinese())
-        {
-            return Uri.EscapeDataString(league.Id);
-        }
-
-        var taiwanTradeId = league.TaiwanTradeId;
-        if (string.IsNullOrWhiteSpace(taiwanTradeId))
-        {
-            logger.LogWarning("[Trade API] Missing Taiwan trade league ID for {LeagueId}.", league.Id);
-            throw new ApiErrorException();
-        }
-
-        return Uri.EscapeDataString(taiwanTradeId);
-    }
+    // Chinese searches use the international site too, so the Taiwan league ID is never sent.
+    private string GetTradeLeagueSegment() => Uri.EscapeDataString(leagueProvider.Current.Id);
 }

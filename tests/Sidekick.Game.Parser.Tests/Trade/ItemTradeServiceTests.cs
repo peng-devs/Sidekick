@@ -24,8 +24,8 @@ public class ItemTradeServiceTests
     /// Search requests and trade links must use the same site-specific league ID without changing setup data.
     /// </summary>
     [Theory]
-    [InlineData("zh", "Conquerors of Wraeclast", "pathofexile.tw", "瓦爾克拉斯征服者")]
-    [InlineData("zh", "HC Conquerors of Wraeclast", "pathofexile.tw", "專家模式 瓦爾克拉斯征服者")]
+    [InlineData("zh", "Conquerors of Wraeclast", "www.pathofexile.com", "Conquerors of Wraeclast")]
+    [InlineData("zh", "HC Conquerors of Wraeclast", "www.pathofexile.com", "HC Conquerors of Wraeclast")]
     [InlineData("en", "Conquerors of Wraeclast", "www.pathofexile.com", "Conquerors of Wraeclast")]
     public async Task UsesTradeSiteLeagueIdAsync(string languageCode, string leagueId, string host, string tradeId)
     {
