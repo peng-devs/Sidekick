@@ -48,6 +48,7 @@ public class ItemDefinitionParser(
 
         // ReSharper disable once ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
         item.Definition = GetDefinition(itemDefinitionProvider.Definitions, item.Properties.Rarity, item.ItemClass?.Id, item.Type, item.Name)!;
+        item.Definition ??= GetDefinitionWithoutWordBoundaries(item.ItemClass?.Id, item.Type)!;
         if (item.Definition == null) throw new UnparsableException("The item definition could not be found.");
 
         // Poe.ninja does not include item class in the text, so we fill it here in case.
@@ -161,6 +162,26 @@ public class ItemDefinitionParser(
             .OrderByDescending(x => x.Ratio);
 
         return orderedResults.Select(x => x.Definition).FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Finds the base type of an item whose affixes are attached to it, as in 鍛煉的暴擊之碎顱細杖 (base type 碎顱細杖).
+    /// Chinese and Japanese don't put spaces between words, so the word boundaries of the type patterns reject these names.
+    /// This only runs when the patterns find nothing, and only accepts the item's own class, because a plain text search
+    /// can also find a base type inside an affix or inside a longer base type.
+    /// </summary>
+    private ItemDefinition? GetDefinitionWithoutWordBoundaries(string? itemClassId, string? type)
+    {
+        if (string.IsNullOrEmpty(itemClassId) || string.IsNullOrEmpty(type)) return null;
+        if (currentGameLanguage.Language.Code is not ("zh" or "ja")) return null;
+
+        return itemDefinitionProvider.Definitions
+            .Where(x => !x.IsUnique && x.TypePattern != null && !string.IsNullOrEmpty(x.Name))
+            .Where(x => x.BaseItems.Any(baseItem => baseItem.ItemClassId == itemClassId))
+            .Where(x => type.Contains(x.Name, StringComparison.Ordinal))
+            .OrderByDescending(x => type.EndsWith(x.Name, StringComparison.Ordinal))
+            .ThenByDescending(x => x.Name.Length)
+            .FirstOrDefault();
     }
 
     private static TradeItem? GetTradeItem(List<TradeItem>? tradeItems, string? type)

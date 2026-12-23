@@ -20,7 +20,12 @@ public class WeaponDamageProperty(
 {
     private readonly StatParser statParser = serviceProvider.GetRequiredService<StatParser>();
 
-    private Regex RangePattern { get; } = new(@"([\d,\.]+)-([\d,\.]+)", RegexOptions.Compiled);
+    /// <summary>
+    /// Matches a damage range. Most languages write 92-187, but the Traditional Chinese client writes 92 到 187.
+    /// </summary>
+    private const string Range = @"([\d,\.]+)(?:-|\s*到\s*)([\d,\.]+)";
+
+    private Regex RangePattern { get; } = new(Range, RegexOptions.Compiled);
 
     public override string Label => tradeFilterProvider.Damage?.Text ?? "Damage";
 
@@ -71,7 +76,7 @@ public class WeaponDamageProperty(
 
     private static void ParseElementalDamage(string line, ItemProperties itemProperties)
     {
-        var matches = new Regex(@"([\d,\.]+)-([\d,\.]+) \((fire|cold|lightning)\)").Matches(line);
+        var matches = new Regex(Range + @" \((fire|cold|lightning)\)").Matches(line);
         foreach (Match match in matches)
         {
             if (match.Groups.Count < 4)
@@ -115,7 +120,7 @@ public class WeaponDamageProperty(
             if (!isElemental) continue;
 
             var lineText = line.Text.Replace(".", "").Replace(",", "").Trim();
-            var matches = new Regex(@"([\d,\.]+)-([\d,\.]+) \(augmented\)").Matches(lineText);
+            var matches = new Regex(Range + @" \(augmented\)").Matches(lineText);
             var matchIndex = 0;
             foreach (Match match in matches)
             {
