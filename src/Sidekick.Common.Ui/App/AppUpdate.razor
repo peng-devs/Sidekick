@@ -31,6 +31,8 @@
 
     private void OnClick()
     {
+        if (SourceUpdater.TryStart()) return;
+
         ViewLocator.Open(SidekickViewType.Splash, $"/update?back={Uri.EscapeDataString(NavigationManager.Uri)}");
     }
 
