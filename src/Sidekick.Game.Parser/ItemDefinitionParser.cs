@@ -167,18 +167,36 @@ public class ItemDefinitionParser(
     /// <summary>
     /// Finds the base type of an item whose affixes are attached to it, as in 鍛煉的暴擊之碎顱細杖 (base type 碎顱細杖).
     /// Chinese and Japanese don't put spaces between words, so the word boundaries of the type patterns reject these names.
-    /// This only runs when the patterns find nothing, and only accepts the item's own class, because a plain text search
-    /// can also find a base type inside an affix or inside a longer base type.
+    /// This only runs when the patterns find nothing, and only accepts base types that fit the item's class, because a plain
+    /// text search can also find a base type inside an affix or inside a longer base type.
     /// </summary>
     private ItemDefinition? GetDefinitionWithoutWordBoundaries(string? itemClassId, string? type)
     {
         if (string.IsNullOrEmpty(itemClassId) || string.IsNullOrEmpty(type)) return null;
         if (currentGameLanguage.Language.Code is not ("zh" or "ja")) return null;
 
-        return itemDefinitionProvider.Definitions
+        var definitions = itemDefinitionProvider.Definitions
             .Where(x => !x.IsUnique && x.TypePattern != null && !string.IsNullOrEmpty(x.Name))
+            .ToList();
+        var classDefinitions = definitions
             .Where(x => x.BaseItems.Any(baseItem => baseItem.ItemClassId == itemClassId))
+            .ToList();
+
+        // The game data doesn't link every trade type to a base item (午夜短劍 is one), so the class of those is unknown.
+        // The trade category is the closest check left, and the name has to be at the end to make up for it.
+        var categories = classDefinitions
+            .SelectMany(x => x.TradeItems ?? [])
+            .Select(x => x.Category)
+            .Where(x => x != null)
+            .ToHashSet();
+        var unlinkedDefinitions = definitions
+            .Where(x => x.BaseItems.Count == 0)
+            .Where(x => x.TradeItems?.Any(tradeItem => categories.Contains(tradeItem.Category)) ?? false)
+            .Where(x => type.EndsWith(x.Name, StringComparison.Ordinal));
+
+        return classDefinitions
             .Where(x => type.Contains(x.Name, StringComparison.Ordinal))
+            .Concat(unlinkedDefinitions)
             .OrderByDescending(x => type.EndsWith(x.Name, StringComparison.Ordinal))
             .ThenByDescending(x => x.Name.Length)
             .FirstOrDefault();

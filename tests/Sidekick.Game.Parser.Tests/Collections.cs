@@ -10,5 +10,4 @@ public static class Collections
     public const string Poe1KoreanFixture = "Poe1-Korean";
 
     public const string Poe2EnglishFixture = "Poe2-English";
-    public const string Poe2ChineseFixture = "Poe2-Chinese";
 }
