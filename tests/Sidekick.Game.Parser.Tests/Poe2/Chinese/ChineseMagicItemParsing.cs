@@ -4,7 +4,8 @@ using Sidekick.Game.Parser.Items;
 using Xunit;
 namespace Sidekick.Game.Parser.Tests.Poe2.Chinese;
 
-public class ChineseMagicItemParsing(ChineseMagicItemFixture fixture) : IClassFixture<ChineseMagicItemFixture>
+[Collection(Collections.Poe2ChineseFixture)]
+public class ChineseMagicItemParsing(Poe2ChineseFixture fixture)
 {
     private readonly ItemParser parser = fixture.Parser;
 
@@ -70,14 +71,14 @@ public class ChineseMagicItemParsing(ChineseMagicItemFixture fixture) : IClassFi
     public void EveryEquipmentTypeIsFoundBehindAttachedAffixes()
     {
         // The class of a type without a base item is unknown, so any class of its trade category stands in for it.
-        var classes = fixture.ItemDefinitions
+        var classes = fixture.ItemDefinitionProvider.Definitions
             .Where(x => !x.IsUnique && x.TradeItems is { Count: > 0 })
             .SelectMany(x => x.BaseItems.Select(y => (x.TradeItems![0].Category, y.ItemClass?.Name)))
             .Where(x => x.Category is "weapon" or "armour" or "accessory" or "flask" or "jewel" && !string.IsNullOrEmpty(x.Name))
             .DistinctBy(x => x.Category)
             .ToDictionary(x => x.Category!, x => x.Name!);
 
-        var types = fixture.ItemDefinitions
+        var types = fixture.ItemDefinitionProvider.Definitions
             .Where(x => !x.IsUnique && x.TypePattern != null && x.TradeItems is { Count: > 0 } && classes.ContainsKey(x.TradeItems[0].Category ?? string.Empty))
             .ToList();
         Assert.NotEmpty(types);
