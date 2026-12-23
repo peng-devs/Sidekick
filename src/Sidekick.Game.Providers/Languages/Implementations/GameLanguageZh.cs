@@ -6,10 +6,11 @@ public class GameLanguageZh : IGameLanguage
     public string Code => "zh";
     public string Label => "Traditional Chinese";
 
-    public string PoeTradeBaseUrl => "http://www.pathofexile.tw/trade/";
-    public string PoeTradeApiBaseUrl => "http://www.pathofexile.tw/api/trade/";
-    public string Poe2TradeBaseUrl => "http://www.pathofexile.tw/trade2/";
-    public string Poe2TradeApiBaseUrl => "http://www.pathofexile.tw/api/trade2/";
+    // The international realm is used instead of pathofexile.tw. It has no Chinese trade site, so queries have to use the invariant (English) item names.
+    public string PoeTradeBaseUrl => "https://www.pathofexile.com/trade/";
+    public string PoeTradeApiBaseUrl => "https://www.pathofexile.com/api/trade/";
+    public string Poe2TradeBaseUrl => "https://www.pathofexile.com/trade2/";
+    public string Poe2TradeApiBaseUrl => "https://www.pathofexile.com/api/trade2/";
 
     public string DescriptionQualityCurrency => "";
     public string DescriptionQualityScarabs => "";

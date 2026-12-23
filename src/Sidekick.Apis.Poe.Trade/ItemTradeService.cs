@@ -40,11 +40,19 @@ public class ItemTradeService
         {
             logger.LogInformation("[Trade API] Querying Trade API.");
 
-            var query = GetQueryFromDefinition(item.TradeItem);
+            // The Chinese game language searches the international trade site, which only knows the English names.
+            var tradeItem = currentGameLanguage.IsChinese() ? item.InvariantTradeItem : item.TradeItem;
+            var query = GetQueryFromDefinition(tradeItem);
 
             foreach (var filter in filters ?? [])
             {
                 filter.PrepareTradeRequest(query, item);
+            }
+
+            // Without a name or a category, the search would return the prices of unrelated items.
+            if (tradeItem == null && item.TradeItem != null && query.Filters.TypeFilters?.Filters.Category == null)
+            {
+                throw new SidekickException("The English name of this item could not be found, so it can't be searched on the international trade site.");
             }
 
             var uri = new Uri($"{currentGameLanguage.Language.GetTradeApiBaseUrl(item.Game)}search/{leagueProvider.Current.Id}");
