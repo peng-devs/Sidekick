@@ -3,7 +3,8 @@
     Moves the current branch onto the latest Sidekick release, builds it, and restarts Sidekick.
 .DESCRIPTION
     The app is built to artifacts/app. The running version is only replaced once the new one is built, and a failed
-    rebase or build puts the branch back where it was.
+    rebase or build puts the branch back where it was. Conflicts are handed to Claude Code, and its result has to pass
+    the parser tests.
 .PARAMETER ProcessId
     The Sidekick process to close before switching versions. The Update button passes its own process.
 .PARAMETER NoStart
@@ -25,6 +26,7 @@ $next = Join-Path $artifacts 'app-next'
 $previous = Join-Path $artifacts 'app-previous'
 $lock = $null
 $startCommit = $null
+$resolvedCommit = $null
 
 function Invoke-Checked([string]$Description, [scriptblock]$Command) {
     & $Command | Out-Host
@@ -33,6 +35,42 @@ function Invoke-Checked([string]$Description, [scriptblock]$Command) {
 
 function Remove-Folder([string]$Path) {
     if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Recurse -Force }
+}
+
+function Test-Rebasing {
+    $gitFolder = git rev-parse --absolute-git-dir
+    return (Test-Path -LiteralPath "$gitFolder/rebase-merge") -or (Test-Path -LiteralPath "$gitFolder/rebase-apply")
+}
+
+# Opens Claude Code in this window with the rebase still stopped at the conflict, then checks what it left behind.
+function Resolve-Conflicts([string]$Tag, [string]$Branch) {
+    if (-not (Get-Command claude -ErrorAction SilentlyContinue)) { throw "Rebasing onto $Tag has conflicts, and Claude Code is not installed to resolve them." }
+
+    Write-Host 'The rebase has conflicts. Claude Code will resolve them. Type /exit when it is done to continue the update.' -ForegroundColor Yellow
+    $prompt = "A git rebase of the branch $Branch onto the upstream release $Tag stopped on conflicts. Resolve them and finish the rebase. " +
+        'Read the section on local changes in CLAUDE.md first: keep what those commits are for, and otherwise follow the upstream code. ' +
+        'Use git add and git rebase --continue until the rebase is finished. Do not skip or abort commits, push, or change unrelated code. ' +
+        'Then run dotnet restore tests/Sidekick.Game.Parser.Tests --source https://api.nuget.org/v3/index.json, and dotnet test tests/Sidekick.Game.Parser.Tests --no-restore. ' +
+        'If a test fails because of the resolution, fix it and amend the commit it belongs to. Leave no uncommitted files. ' +
+        'Finish with a short summary in Traditional Chinese of what conflicted and how it was resolved, and remind the user to type /exit.'
+
+    # Without this, git rebase --continue would wait for an editor.
+    $previousEditor = $env:GIT_EDITOR
+    $env:GIT_EDITOR = 'true'
+    try {
+        claude $prompt --permission-mode acceptEdits --allowedTools 'Bash(git status:*)' 'Bash(git diff:*)' 'Bash(git log:*)' 'Bash(git show:*)' 'Bash(git add:*)' 'Bash(git rebase --continue)' 'Bash(dotnet restore:*)' 'Bash(dotnet test:*)'
+    }
+    finally { $env:GIT_EDITOR = $previousEditor }
+
+    if (Test-Rebasing) { throw 'The conflicts were not resolved.' }
+    if ((git symbolic-ref --quiet --short HEAD) -ne $Branch) { throw "The branch $Branch is no longer checked out." }
+    git merge-base --is-ancestor $Tag HEAD
+    if ($LASTEXITCODE -ne 0) { throw "The branch was not moved onto $Tag." }
+    if (git status --porcelain) { throw 'Uncommitted changes were left behind while resolving the conflicts.' }
+
+    $script:resolvedCommit = git rev-parse HEAD
+    Invoke-Checked 'Restoring the tests' { dotnet restore tests/Sidekick.Game.Parser.Tests --source https://api.nuget.org/v3/index.json --artifacts-path (Join-Path $artifacts 'build') }
+    Invoke-Checked 'Testing the resolved conflicts' { dotnet test tests/Sidekick.Game.Parser.Tests --no-restore --artifacts-path (Join-Path $artifacts 'build') }
 }
 
 Push-Location -LiteralPath $repository
@@ -58,7 +96,13 @@ try {
     $startCommit = git rev-parse HEAD
     git merge-base --is-ancestor $tag HEAD
     if ($LASTEXITCODE -eq 0) { Write-Host 'The branch already contains this release.' }
-    else { Invoke-Checked 'Rebasing onto the release' { git rebase $tag } }
+    else {
+        git rebase $tag | Out-Host
+        if ($LASTEXITCODE -ne 0) {
+            if (-not (Test-Rebasing)) { throw 'The rebase could not be started.' }
+            Resolve-Conflicts $tag $branch
+        }
+    }
 
     Remove-Folder $next
     # A separate artifacts path keeps the build away from the files of a Sidekick started with dotnet run.
@@ -95,12 +139,12 @@ try {
 catch {
     $message = $_.Exception.Message
     if ($startCommit) {
-        $gitFolder = git rev-parse --absolute-git-dir
-        if ((Test-Path -LiteralPath "$gitFolder/rebase-merge") -or (Test-Path -LiteralPath "$gitFolder/rebase-apply")) { git rebase --abort | Out-Host }
+        if (Test-Rebasing) { git rebase --abort | Out-Host }
         # The tree was clean before the update, and --keep refuses to overwrite anything changed since.
         if ((git rev-parse HEAD) -ne $startCommit) { git reset --keep $startCommit | Out-Host }
     }
     Write-Host "Update failed, the current version was kept. $message" -ForegroundColor Red
+    if ($resolvedCommit) { Write-Host "The resolved conflicts are still in commit $resolvedCommit." -ForegroundColor Yellow }
     if ($Pause) { Read-Host 'Press Enter to close' | Out-Null }
     exit 1
 }
