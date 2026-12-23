@@ -62,11 +62,19 @@ public class ItemDefinitionParser(
         if (currentGameLanguage.IsEnglish()) item.InvariantDefinition = item.Definition;
         else if (item.Definition.UniqueIds != null && item.Definition.UniqueIds.Count != 0) item.InvariantDefinition = itemDefinitionProvider.InvariantDictionary.GetValueOrDefault(item.Definition.UniqueIds.First());
         else if (item.Definition.BaseItemIds != null && item.Definition.BaseItemIds.Count != 0) item.InvariantDefinition = itemDefinitionProvider.InvariantDictionary.GetValueOrDefault(item.Definition.BaseItemIds.First());
+        else if (item.Definition.TradeStaticId != null) item.InvariantDefinition = itemDefinitionProvider.InvariantDictionary.GetValueOrDefault(item.Definition.TradeStaticId);
 
         item.TradeItem = GetTradeItem(item.Definition.TradeItems, item.Type);
-        if (item.InvariantDefinition != null) item.InvariantTradeItem = GetTradeItem(item.InvariantDefinition.TradeItems, item.InvariantDefinition.Name);
+        if (item.InvariantDefinition != null) item.InvariantTradeItem = GetTradeItem(item.InvariantDefinition.TradeItems, GetInvariantType() ?? item.InvariantDefinition.Name);
 
         return;
+
+        // Some uniques exist on more than one base type, like the runemastered ones, so the name alone is not enough to pick the right trade item.
+        string? GetInvariantType()
+        {
+            var baseItemId = item.Definition.BaseItems.FirstOrDefault(x => x.Name == item.TradeItem?.Type)?.Id;
+            return baseItemId == null ? null : itemDefinitionProvider.InvariantBaseItemNames.GetValueOrDefault(baseItemId);
+        }
 
         void ParseVaalGem()
         {

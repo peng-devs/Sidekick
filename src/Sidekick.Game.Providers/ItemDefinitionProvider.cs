@@ -1,5 +1,6 @@
 using Sidekick.Common.Initialization;
 using Sidekick.Common.Settings;
+using Sidekick.Game.BaseItems;
 using Sidekick.Game.ItemDefinitions;
 using Sidekick.Game.Providers.Languages;
 namespace Sidekick.Game.Providers;
@@ -14,6 +15,11 @@ public class ItemDefinitionProvider(
 ) : IInitializableService
 {
     public Dictionary<string, ItemDefinition> InvariantDictionary { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The English names of the base items by id, used to find the English base type of an item that was parsed in another language.
+    /// </summary>
+    public Dictionary<string, string?> InvariantBaseItemNames { get; private set; } = [];
 
     public List<ItemDefinition> Definitions { get; private set; } = [];
     public List<ItemDefinition> InvariantDefinitions { get; private set; } = [];
@@ -41,6 +47,11 @@ public class ItemDefinitionProvider(
             AssignNinjaStashItems(InvariantDefinitions);
             AssignScoutItems(InvariantDefinitions);
         }
+
+        var invariantBaseItems = currentGameLanguage.IsEnglish()
+            ? baseItemProvider.Definitions
+            : await dataProvider.Read<List<BaseItemDefinition>>(game, GameDataType.BaseItems, currentGameLanguage.InvariantLanguage);
+        InvariantBaseItemNames = invariantBaseItems.ToDictionary(x => x.Id, x => x.Name);
 
         UniqueItems = Definitions.Where(x => x.IsUnique)
             .OrderByDescending(x => x.Name?.Length ?? 0)

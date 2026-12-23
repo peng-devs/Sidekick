@@ -8,7 +8,6 @@ using Sidekick.Apis.Common.States;
 using Sidekick.Apis.Poe.Trade.Authentication;
 using Sidekick.Apis.Poe.Trade.Clients.Models;
 using Sidekick.Common.Exceptions;
-using Sidekick.Game.Providers.Languages;
 
 namespace Sidekick.Apis.Poe.Trade.Clients;
 
@@ -17,7 +16,6 @@ public class TradeApiHandler
     ICloudflareService cloudflareService,
     ApiLimiterProvider limitProvider,
     IApiStateProvider apiStateProvider,
-    ICurrentGameLanguage currentGameLanguage,
     ILogger<TradeApiHandler> logger,
     IAuthenticationService authenticationService
 ) : DelegatingHandler
@@ -71,13 +69,6 @@ public class TradeApiHandler
         var responseContent = await response.Content.ReadAsStringAsync(cancellationToken);
         if (responseContent.Contains("<center>cloudflare</center>"))
         {
-            var isChinese = currentGameLanguage.IsChinese();
-            if (isChinese)
-            {
-                logger.LogWarning("[PoeTradeHandler] Invalid chinese settings. Throwing exception.");
-                throw new SidekickException("Sidekick failed to communicate with the trade API.", "The trade website requires authentication, which Sidekick does not support currently.", "Try using a different game language in the settings.");
-            }
-
             logger.LogWarning("[PoeTradeHandler] Received a cloudflare redirect. Letting the handler continue.");
         }
 
