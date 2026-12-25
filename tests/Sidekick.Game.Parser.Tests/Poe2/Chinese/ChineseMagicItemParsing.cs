@@ -1,6 +1,7 @@
 using Sidekick.Common.Exceptions;
 using Sidekick.Game.ItemClasses;
 using Sidekick.Game.Parser.Items;
+using Sidekick.Game.Parser.Stats;
 using Xunit;
 namespace Sidekick.Game.Parser.Tests.Poe2.Chinese;
 
@@ -62,6 +63,33 @@ public class ChineseMagicItemParsing(Poe2ChineseFixture fixture)
         Assert.Equal(92, actual.Properties.RequiresDexterity);
         Assert.Equal(72, actual.Properties.RequiresIntelligence);
         Assert.Equal(80, actual.Properties.ItemLevel);
+    }
+
+    [Fact]
+    public void MagicCoinWhoseItemClassIsNotInTheGameData()
+    {
+        var actual = parser.ParseItem(@"物品種類: 硬幣
+稀有度: 魔法
+- 風暴雕塑者普洛斯彼羅之幣
+--------
+物品等級: 81
+--------
+{ 前綴 """"(階層：2) }
+增加23(15-25)%你的印記技能效果
+{ 後綴 ""- 風暴雕塑者""(階層：1) — 元素,閃電,異常狀態 }
+擊中的物理傷害也會貢獻至感電機率 — 無法變動的值
+--------
+已汙染");
+
+        Assert.Null(actual.ItemClass);
+        Assert.Equal(Rarity.Magic, actual.Properties.Rarity);
+        Assert.Equal("普洛斯彼羅之幣", actual.TradeItem?.Type);
+        Assert.Equal(81, actual.Properties.ItemLevel);
+        Assert.True(actual.Properties.Corrupted);
+        Assert.Equal(2, actual.Stats.Count);
+
+        fixture.AssertHasStat(actual, StatCategory.Explicit, "增加#%你的印記技能效果", 23);
+        fixture.AssertHasStat(actual, StatCategory.Explicit, "擊中的物理傷害也會貢獻至感電機率");
     }
 
     /// <summary>

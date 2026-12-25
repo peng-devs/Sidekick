@@ -198,12 +198,22 @@ public class ItemDefinitionParser(
     /// </summary>
     private ItemDefinition? GetDefinitionWithoutWordBoundaries(string? itemClassId, string? type)
     {
-        if (string.IsNullOrEmpty(itemClassId) || string.IsNullOrEmpty(type)) return null;
+        if (string.IsNullOrEmpty(type)) return null;
         if (currentGameLanguage.Language.Code is not ("zh" or "ja")) return null;
 
         var definitions = itemDefinitionProvider.Definitions
             .Where(x => !x.IsUnique && x.TypePattern != null && !string.IsNullOrEmpty(x.Name))
             .ToList();
+
+        // The game data also lacks some item classes (硬幣, the class of 普洛斯彼羅之幣, is one). With nothing to compare,
+        // only the longest base type at the end of the name is safe.
+        if (string.IsNullOrEmpty(itemClassId))
+        {
+            return definitions
+                .Where(x => type.EndsWith(x.Name, StringComparison.Ordinal))
+                .MaxBy(x => x.Name.Length);
+        }
+
         var classDefinitions = definitions
             .Where(x => x.BaseItems.Any(baseItem => baseItem.ItemClassId == itemClassId))
             .ToList();
