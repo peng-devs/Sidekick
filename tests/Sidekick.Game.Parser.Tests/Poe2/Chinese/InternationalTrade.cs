@@ -22,6 +22,7 @@ public class InternationalTrade(Poe2ChineseFixture fixture)
     [InlineData("雙手劍", "稀有", "凋落 斬殺\n詛咒之刃", null, "Cursed Blade")]
     [InlineData("細杖", "魔法", "鍛煉的暴擊之碎顱細杖", null, "Skullcrusher Quarterstaff")]
     [InlineData("匕首", "魔法", "帝王的日蝕之午夜短劍", null, "Midnight Dirk")]
+    [InlineData("硬幣", "魔法", "- 風暴雕塑者普洛斯彼羅之幣", null, "Prospero's Coin")]
     [InlineData("匕首", "傳奇", "貝爾蒙德之災\n羽翼匕首", "Belmund's Bane", "Winged Dagger")]
     [InlineData("雙手劍", "傳奇", "長卷\n符鍛弧形彎刀", "Hiltless", "Runeforged Arced Blade")]
     public async Task SearchesInternationalSiteWithEnglishNames(string itemClass, string rarity, string names, string? expectedName, string expectedType)
